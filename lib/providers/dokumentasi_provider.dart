@@ -49,6 +49,13 @@ class DokumentasiProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Menghapus beberapa foto sekaligus berdasarkan daftar [id].
+  void hapusBanyak(Set<String> ids) {
+    if (ids.isEmpty) return;
+    _daftarFoto.removeWhere((foto) => ids.contains(foto.id));
+    notifyListeners();
+  }
+
   /// Mengganti judul foto dengan [id] tertentu.
   void ubahJudul(String id, String judulBaru) {
     final indeks = _daftarFoto.indexWhere((foto) => foto.id == id);
