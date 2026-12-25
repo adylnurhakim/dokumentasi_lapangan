@@ -8,6 +8,9 @@ import '../widgets/empty_state.dart';
 import '../widgets/foto_card.dart';
 import 'detail_foto_screen.dart';
 
+/// Pilihan pengurutan galeri.
+enum _UrutanGaleri { terbaru, terlama, judulAZ, judulZA }
+
 /// Layar utama: galeri foto dokumentasi lapangan.
 class GaleriScreen extends StatefulWidget {
   const GaleriScreen({super.key});
@@ -18,8 +21,17 @@ class GaleriScreen extends StatefulWidget {
 
 class _GaleriScreenState extends State<GaleriScreen> {
   final Set<String> _terpilih = {};
+  final TextEditingController _cariController = TextEditingController();
+  String _kataKunci = '';
+  _UrutanGaleri _urutan = _UrutanGaleri.terbaru;
 
   bool get _modeSeleksi => _terpilih.isNotEmpty;
+
+  @override
+  void dispose() {
+    _cariController.dispose();
+    super.dispose();
+  }
 
   void _togglePilih(String id) {
     setState(() {
@@ -35,6 +47,37 @@ class _GaleriScreenState extends State<GaleriScreen> {
     });
   }
 
+  void _hapusPencarian() {
+    _cariController.clear();
+    setState(() => _kataKunci = '');
+  }
+
+  List<FotoDokumentasi> _daftarTampil(List<FotoDokumentasi> daftarFoto) {
+    final kataKunci = _kataKunci.trim().toLowerCase();
+    final hasil = daftarFoto
+        .where((foto) => foto.judul.toLowerCase().contains(kataKunci))
+        .toList();
+    switch (_urutan) {
+      case _UrutanGaleri.terbaru:
+        hasil.sort((a, b) => b.waktuAmbil.compareTo(a.waktuAmbil));
+        break;
+      case _UrutanGaleri.terlama:
+        hasil.sort((a, b) => a.waktuAmbil.compareTo(b.waktuAmbil));
+        break;
+      case _UrutanGaleri.judulAZ:
+        hasil.sort(
+          (a, b) => a.judul.toLowerCase().compareTo(b.judul.toLowerCase()),
+        );
+        break;
+      case _UrutanGaleri.judulZA:
+        hasil.sort(
+          (a, b) => b.judul.toLowerCase().compareTo(a.judul.toLowerCase()),
+        );
+        break;
+    }
+    return hasil;
+  }
+
   @override
   Widget build(BuildContext context) {
     final sedangMemuat = context.watch<DokumentasiProvider>().sedangMemuat;
@@ -43,19 +86,57 @@ class _GaleriScreenState extends State<GaleriScreen> {
       body: Consumer<DokumentasiProvider>(
         builder: (context, provider, child) {
           if (provider.kosong) return const EmptyState();
-          return GridView.builder(
-            padding: const EdgeInsets.all(16),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 0.85,
-            ),
-            itemCount: provider.daftarFoto.length,
-            itemBuilder: (context, indeks) {
-              final foto = provider.daftarFoto[indeks];
-              return _itemGaleri(context, provider, foto);
-            },
+          final daftarTampil = _daftarTampil(provider.daftarFoto);
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: TextField(
+                  controller: _cariController,
+                  onChanged: (nilai) => setState(() => _kataKunci = nilai),
+                  decoration: InputDecoration(
+                    hintText: 'Cari judul foto',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _kataKunci.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.clear),
+                            tooltip: 'Hapus pencarian',
+                            onPressed: _hapusPencarian,
+                          ),
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: daftarTampil.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            'Tidak ada foto dengan judul "$_kataKunci".',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      )
+                    : GridView.builder(
+                        padding: const EdgeInsets.all(16),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 0.85,
+                        ),
+                        itemCount: daftarTampil.length,
+                        itemBuilder: (context, indeks) {
+                          final foto = daftarTampil[indeks];
+                          return _itemGaleri(context, provider, foto);
+                        },
+                      ),
+              ),
+            ],
           );
         },
       ),
@@ -78,6 +159,39 @@ class _GaleriScreenState extends State<GaleriScreen> {
       title: const Text('Dokumentasi Lapangan'),
       backgroundColor: Colors.deepPurple,
       foregroundColor: Colors.white,
+      actions: [
+        PopupMenuButton<_UrutanGaleri>(
+          tooltip: 'Urutkan',
+          icon: const Icon(Icons.sort),
+          initialValue: _urutan,
+          onSelected: (urutan) => setState(() => _urutan = urutan),
+          itemBuilder: (context) => [
+            _menuUrutan(_UrutanGaleri.terbaru, 'Terbaru'),
+            _menuUrutan(_UrutanGaleri.terlama, 'Terlama'),
+            _menuUrutan(_UrutanGaleri.judulAZ, 'Judul A-Z'),
+            _menuUrutan(_UrutanGaleri.judulZA, 'Judul Z-A'),
+          ],
+        ),
+      ],
+    );
+  }
+
+  PopupMenuItem<_UrutanGaleri> _menuUrutan(
+    _UrutanGaleri nilai,
+    String label,
+  ) {
+    final dipilih = _urutan == nilai;
+    return PopupMenuItem<_UrutanGaleri>(
+      value: nilai,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 24,
+            child: dipilih ? const Icon(Icons.check, size: 18) : null,
+          ),
+          Text(label),
+        ],
+      ),
     );
   }
 
@@ -108,7 +222,7 @@ class _GaleriScreenState extends State<GaleriScreen> {
         IconButton(
           icon: const Icon(Icons.delete),
           tooltip: 'Hapus terpilih',
-          onPressed: () => _hapusTerpilih(context),
+          onPressed: _hapusTerpilih,
         ),
       ],
     );
@@ -188,7 +302,7 @@ class _GaleriScreenState extends State<GaleriScreen> {
     return hasil ?? false;
   }
 
-  Future<void> _hapusTerpilih(BuildContext context) async {
+  Future<void> _hapusTerpilih() async {
     final jumlah = _terpilih.length;
     if (jumlah == 0) return;
 
@@ -209,7 +323,8 @@ class _GaleriScreenState extends State<GaleriScreen> {
         ],
       ),
     );
-    if (yakin != true || !mounted) return;
+    if (yakin != true) return;
+    if (!mounted) return;
 
     final provider = context.read<DokumentasiProvider>();
     provider.hapusBanyak(Set.of(_terpilih));
