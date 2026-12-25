@@ -20,6 +20,7 @@ class DetailFotoScreen extends StatefulWidget {
 class _DetailFotoScreenState extends State<DetailFotoScreen> {
   final TransformationController _controller = TransformationController();
   bool _sudahDiperbesar = false;
+  bool _tampilkanOverlay = true;
   @override
   void dispose() {
     _controller.dispose();
@@ -32,6 +33,12 @@ class _DetailFotoScreenState extends State<DetailFotoScreen> {
       _controller.value = _sudahDiperbesar
           ? Matrix4.identity().scaled(2.5)
           : Matrix4.identity();
+    });
+  }
+
+  void _alihOverlay() {
+    setState(() {
+      _tampilkanOverlay = !_tampilkanOverlay;
     });
   }
 
@@ -50,27 +57,84 @@ class _DetailFotoScreenState extends State<DetailFotoScreen> {
         title: Text(foto.judul),
         backgroundColor: Colors.deepPurple,
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: Icon(
+              _tampilkanOverlay ? Icons.subtitles : Icons.subtitles_off,
+            ),
+            tooltip: _tampilkanOverlay
+                ? 'Sembunyikan keterangan'
+                : 'Tampilkan keterangan',
+            onPressed: _alihOverlay,
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: GestureDetector(
-              onDoubleTap: _alihZoom,
-              child: InteractiveViewer(
-                transformationController: _controller,
-                minScale: 1,
-                maxScale: 4,
-                child: Image.file(
-                  File(pathFoto),
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const Center(
-                      child: Icon(Icons.broken_image, size: 64),
-                    );
-                  },
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    onDoubleTap: _alihZoom,
+                    child: InteractiveViewer(
+                      transformationController: _controller,
+                      minScale: 1,
+                      maxScale: 4,
+                      child: Image.file(
+                        File(pathFoto),
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) {
+                          return const Center(
+                            child: Icon(Icons.broken_image, size: 64),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                if (_tampilkanOverlay)
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    bottom: 12,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black54,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              foto.judul,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _formatWaktu(foto.waktuAmbil),
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           Padding(
