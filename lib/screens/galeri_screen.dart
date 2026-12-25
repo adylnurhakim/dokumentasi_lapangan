@@ -130,6 +130,14 @@ class GaleriScreen extends StatelessWidget {
               },
             ),
             ListTile(
+              leading: const Icon(Icons.edit),
+              title: const Text('Ubah Judul'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _ubahJudul(context, provider, foto);
+              },
+            ),
+            ListTile(
               leading: const Icon(Icons.delete),
               title: const Text('Hapus Foto'),
               onTap: () async {
@@ -141,6 +149,24 @@ class GaleriScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _ubahJudul(
+    BuildContext context,
+    DokumentasiProvider provider,
+    FotoDokumentasi foto,
+  ) async {
+    final judulBaru = await showDialog<String>(
+      context: context,
+      builder: (_) => _UbahJudulDialog(judulAwal: foto.judul),
+    );
+    if (judulBaru == null) return;
+
+    provider.ubahJudul(foto.id, judulBaru);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Judul diubah menjadi "$judulBaru"')),
     );
   }
 
@@ -223,5 +249,77 @@ class GaleriScreen extends StatelessWidget {
       ),
     );
     if (buka ?? false) await bukaPengaturanAplikasi();
+  }
+}
+
+class _UbahJudulDialog extends StatefulWidget {
+  const _UbahJudulDialog({required this.judulAwal});
+
+  final String judulAwal;
+
+  @override
+  State<_UbahJudulDialog> createState() => _UbahJudulDialogState();
+}
+
+class _UbahJudulDialogState extends State<_UbahJudulDialog> {
+  late final TextEditingController _controller;
+  String? _pesanError;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.judulAwal);
+    _controller.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _controller.text.length,
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _simpan() {
+    final judulBaru = _controller.text.trim();
+    if (judulBaru.isEmpty) {
+      setState(() {
+        _pesanError = 'Judul tidak boleh kosong.';
+      });
+      return;
+    }
+    Navigator.of(context).pop(judulBaru);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Ubah Judul'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 60,
+        decoration: InputDecoration(
+          labelText: 'Judul foto',
+          hintText: 'Masukkan judul baru',
+          errorText: _pesanError,
+        ),
+        textInputAction: TextInputAction.done,
+        onChanged: (_) {
+          if (_pesanError != null) {
+            setState(() => _pesanError = null);
+          }
+        },
+        onSubmitted: (_) => _simpan(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        TextButton(onPressed: _simpan, child: const Text('Simpan')),
+      ],
+    );
   }
 }
