@@ -6,6 +6,8 @@
 	<string>Aplikasi memerlukan akses kamera untuk mengambil foto dokumentasi lapangan.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Aplikasi memerlukan akses galeri untuk memilih foto dokumentasi lapangan.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Aplikasi memerlukan izin untuk mengekspor foto dokumentasi lapangan ke galeri publik.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

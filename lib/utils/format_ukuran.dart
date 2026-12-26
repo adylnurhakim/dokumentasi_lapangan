@@ -16,3 +16,9 @@ String formatTanggal(DateTime waktu) {
 
 /// Mengambil nama berkas dari path lengkap.
 String namaBerkas(String path) => path.split('/').last;
+
+/// Persentase penghematan ukuran dari [sebelum] ke [sesudah].
+int persenHemat(int sebelum, int sesudah) {
+  if (sebelum <= 0) return 0;
+  return (((sebelum - sesudah) / sebelum) * 100).round();
+}
