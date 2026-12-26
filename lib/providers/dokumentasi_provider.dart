@@ -155,6 +155,36 @@ class DokumentasiProvider extends ChangeNotifier {
 
   Future<List<File>> daftarBerkas() => _penyimpananService.daftarBerkas();
 
+  /// Membuat backup bertanggal dari catatan JSON sesuai data terkini.
+  Future<String?> backupCatatan() async {
+    try {
+      await _penyimpananService.simpanCatatanJson(_daftarFoto);
+      final path = await _penyimpananService.backupCatatanJson();
+      _pesanError = null;
+      return path;
+    } catch (e) {
+      _pesanError = 'Gagal membuat backup catatan: $e';
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<List<File>> daftarBackup() => _penyimpananService.daftarBackup();
+
+  /// Memulihkan catatan dari berkas backup lalu memuat ulang daftar foto.
+  Future<bool> pulihkanCatatan(String pathBackup) async {
+    try {
+      await _penyimpananService.pulihkanCatatanJson(pathBackup);
+      _pesanError = null;
+      await muatDariPenyimpanan();
+      return _pesanError == null;
+    } catch (e) {
+      _pesanError = 'Gagal memulihkan catatan: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Menghapus foto beserta berkas permanen dan catatan JSON-nya.
   Future<void> hapusFoto(String id) async {
     final indeks = _daftarFoto.indexWhere((f) => f.id == id);

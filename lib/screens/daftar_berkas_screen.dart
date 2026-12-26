@@ -126,6 +126,107 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
     _segarkan();
   }
 
+  void _tampilkanPesan(String pesan) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesan)));
+  }
+
+  Future<void> _buatBackup() async {
+    final provider = context.read<DokumentasiProvider>();
+    final path = await provider.backupCatatan();
+    if (!mounted) return;
+    if (path == null) {
+      _tampilkanPesan(provider.pesanError ?? 'Gagal membuat backup catatan.');
+      return;
+    }
+    _tampilkanPesan('Backup dibuat: ${namaBerkas(path)}');
+    _segarkan();
+  }
+
+  Future<void> _pilihBackupUntukDipulihkan() async {
+    final provider = context.read<DokumentasiProvider>();
+    final List<File> daftar;
+    try {
+      daftar = await provider.daftarBackup();
+    } catch (e) {
+      if (!mounted) return;
+      _tampilkanPesan('Gagal membaca daftar backup: $e');
+      return;
+    }
+    final info = <(File, int, DateTime)>[];
+    for (final berkas in daftar) {
+      try {
+        final stat = await berkas.stat();
+        info.add((berkas, stat.size, stat.modified));
+      } catch (_) {
+        // Lewati berkas backup yang gagal dibaca.
+      }
+    }
+    if (!mounted) return;
+    if (info.isEmpty) {
+      _tampilkanPesan('Belum ada berkas backup catatan.');
+      return;
+    }
+    final terpilih = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Pulihkan Catatan dari Backup'),
+        children: [
+          for (final (berkas, ukuran, diubah) in info)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, berkas.path),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      namaBerkas(berkas.path),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${formatUkuran(ukuran)} • ${formatTanggal(diubah)}',
+                      style: Theme.of(dialogContext).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (terpilih == null || !mounted) return;
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Pulihkan Catatan?'),
+        content: Text(
+          'Catatan aktif akan diganti dengan ${namaBerkas(terpilih)}. '
+          'Foto yang berkasnya tidak ditemukan akan disaring.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Pulihkan'),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !mounted) return;
+    final berhasil = await provider.pulihkanCatatan(terpilih);
+    if (!mounted) return;
+    if (berhasil) {
+      _tampilkanPesan('Catatan berhasil dipulihkan dari backup.');
+      _segarkan();
+    } else {
+      _tampilkanPesan(provider.pesanError ?? 'Gagal memulihkan catatan.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -150,6 +251,39 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
             icon: const Icon(Icons.refresh),
             tooltip: 'Segarkan',
             onPressed: _segarkan,
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            tooltip: 'Backup & pulihkan catatan',
+            onSelected: (nilai) {
+              if (nilai == 'backup') {
+                _buatBackup();
+              } else if (nilai == 'pulihkan') {
+                _pilihBackupUntukDipulihkan();
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'backup',
+                child: Row(
+                  children: [
+                    Icon(Icons.backup_outlined),
+                    SizedBox(width: 12),
+                    Text('Backup catatan JSON'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'pulihkan',
+                child: Row(
+                  children: [
+                    Icon(Icons.restore),
+                    SizedBox(width: 12),
+                    Text('Pulihkan dari backup'),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
