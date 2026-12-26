@@ -13,10 +13,21 @@ class DaftarBerkasScreen extends StatefulWidget {
   State<DaftarBerkasScreen> createState() => _DaftarBerkasScreenState();
 }
 
+enum _UrutanBerkas {
+  tanggalTerbaru('Tanggal terbaru'),
+  tanggalTerlama('Tanggal terlama'),
+  ukuranTerbesar('Ukuran terbesar'),
+  ukuranTerkecil('Ukuran terkecil');
+
+  const _UrutanBerkas(this.label);
+  final String label;
+}
+
 class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
   late Future<List<(File, int, DateTime)>> _berkasFuture;
   final TextEditingController _cariController = TextEditingController();
   String _kataKunci = '';
+  _UrutanBerkas _urutan = _UrutanBerkas.tanggalTerbaru;
   @override
   void initState() {
     super.initState();
@@ -67,6 +78,19 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
         .toList();
   }
 
+  List<(File, int, DateTime)> _urutkan(List<(File, int, DateTime)> daftar) {
+    final salinan = List<(File, int, DateTime)>.of(daftar);
+    salinan.sort((a, b) {
+      return switch (_urutan) {
+        _UrutanBerkas.tanggalTerbaru => b.$3.compareTo(a.$3),
+        _UrutanBerkas.tanggalTerlama => a.$3.compareTo(b.$3),
+        _UrutanBerkas.ukuranTerbesar => b.$2.compareTo(a.$2),
+        _UrutanBerkas.ukuranTerkecil => a.$2.compareTo(b.$2),
+      };
+    });
+    return salinan;
+  }
+
   Future<void> _konfirmasiHapus(File berkas) async {
     final setuju = await showDialog<bool>(
       context: context,
@@ -100,6 +124,20 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
       appBar: AppBar(
         title: const Text('Daftar Berkas'),
         actions: [
+          PopupMenuButton<_UrutanBerkas>(
+            icon: const Icon(Icons.sort),
+            tooltip: 'Urutkan berkas',
+            initialValue: _urutan,
+            onSelected: (urutan) => setState(() => _urutan = urutan),
+            itemBuilder: (context) => [
+              for (final urutan in _UrutanBerkas.values)
+                CheckedPopupMenuItem<_UrutanBerkas>(
+                  value: urutan,
+                  checked: urutan == _urutan,
+                  child: Text(urutan.label),
+                ),
+            ],
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Segarkan',
@@ -147,7 +185,7 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
                     child: Text('Belum ada berkas di penyimpanan permanen.'),
                   );
                 }
-                final daftar = _saring(semua);
+                final daftar = _urutkan(_saring(semua));
                 if (daftar.isEmpty) {
                   return Center(
                     child: Padding(
