@@ -31,9 +31,18 @@ class DokumentasiProvider extends ChangeNotifier {
     String judul = '',
     String keterangan = '',
   }) async {
-    final pathCache = dariKamera
-        ? await _kameraService.ambilDariKamera()
-        : await _kameraService.pilihDariGaleri();
+    final String? pathCache;
+    try {
+      pathCache = dariKamera
+          ? await _kameraService.ambilDariKamera()
+          : await _kameraService.pilihDariGaleri();
+    } catch (e) {
+      _pesanError = dariKamera
+          ? 'Gagal mengambil foto: izin kamera ditolak atau kamera tidak tersedia.'
+          : 'Gagal memilih foto: izin galeri ditolak atau galeri tidak tersedia.';
+      notifyListeners();
+      return false;
+    }
     if (pathCache == null) return false; // pengguna membatalkan
     return tambahFotoDariCache(pathCache, judul: judul, keterangan: keterangan);
   }
