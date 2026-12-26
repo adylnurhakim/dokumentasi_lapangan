@@ -5,6 +5,7 @@ class FotoDokumentasi {
   final String judul;
   final String keterangan;
   final DateTime waktuAmbil;
+  final int? ukuranAsli;
   const FotoDokumentasi({
     required this.id,
     required this.pathFoto,
@@ -12,6 +13,7 @@ class FotoDokumentasi {
     required this.judul,
     this.keterangan = '',
     required this.waktuAmbil,
+    this.ukuranAsli,
   });
 
   /// Path yang ditampilkan UI: utamakan berkas permanen.
@@ -20,6 +22,7 @@ class FotoDokumentasi {
     String? pathPermanen,
     String? judul,
     String? keterangan,
+    int? ukuranAsli,
   }) {
     return FotoDokumentasi(
       id: id,
@@ -28,6 +31,7 @@ class FotoDokumentasi {
       judul: judul ?? this.judul,
       keterangan: keterangan ?? this.keterangan,
       waktuAmbil: waktuAmbil,
+      ukuranAsli: ukuranAsli ?? this.ukuranAsli,
     );
   }
 
@@ -38,6 +42,7 @@ class FotoDokumentasi {
     'judul': judul,
     'keterangan': keterangan,
     'waktuAmbil': waktuAmbil.toIso8601String(),
+    'ukuranAsli': ukuranAsli,
   };
   factory FotoDokumentasi.fromJson(Map<String, dynamic> json) {
     return FotoDokumentasi(
@@ -47,6 +52,7 @@ class FotoDokumentasi {
       judul: json['judul'] as String,
       keterangan: (json['keterangan'] as String?) ?? '',
       waktuAmbil: DateTime.parse(json['waktuAmbil'] as String),
+      ukuranAsli: (json['ukuranAsli'] as num?)?.toInt(),
     );
   }
 }

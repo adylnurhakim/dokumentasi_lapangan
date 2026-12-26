@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 
 import '../models/foto_dokumentasi.dart';
 import '../services/kamera_service.dart';
@@ -59,10 +60,18 @@ class DokumentasiProvider extends ChangeNotifier {
     try {
       final sekarang = DateTime.now();
       final id = sekarang.millisecondsSinceEpoch.toString();
+      final hasilKompres = await _kompresFoto(pathCache, id);
       final pathPermanen = await _penyimpananService.salinKePermanen(
-        pathCache,
+        hasilKompres.path,
         id,
       );
+      if (hasilKompres.path != pathCache) {
+        try {
+          await File(hasilKompres.path).delete();
+        } catch (_) {
+          // Berkas sementara boleh dibiarkan bila gagal dihapus.
+        }
+      }
       final foto = FotoDokumentasi(
         id: id,
         pathFoto: pathCache,
@@ -70,6 +79,7 @@ class DokumentasiProvider extends ChangeNotifier {
         judul: judul.isEmpty ? 'Dokumentasi $id' : judul,
         keterangan: keterangan,
         waktuAmbil: sekarang,
+        ukuranAsli: hasilKompres.ukuranAsli,
       );
       _daftarFoto.insert(0, foto);
       await _penyimpananService.simpanCatatanJson(_daftarFoto);
@@ -80,6 +90,44 @@ class DokumentasiProvider extends ChangeNotifier {
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  /// Mengompres foto hasil kamera/galeri ke JPEG di direktori sementara.
+  ///
+  /// Mengembalikan path hasil kompresi beserta ukuran berkas asli sebelum
+  /// dikompres. Bila kompresi gagal atau tidak memperkecil ukuran, berkas
+  /// asli dipakai sebagai fallback agar foto tetap tersimpan.
+  Future<({String path, int ukuranAsli})> _kompresFoto(
+    String pathSumber,
+    String id,
+  ) async {
+    final ukuranAsli = await File(pathSumber).length();
+    try {
+      final direktori = await _penyimpananService.direktoriSementara();
+      final target = '${direktori.path}/kompres_$id.jpg';
+      final hasil = await FlutterImageCompress.compressAndGetFile(
+        pathSumber,
+        target,
+        quality: 80,
+        minWidth: 1280,
+        minHeight: 1280,
+        format: CompressFormat.jpeg,
+      );
+      if (hasil == null) return (path: pathSumber, ukuranAsli: ukuranAsli);
+      final berkas = File(hasil.path);
+      if (!await berkas.exists()) {
+        return (path: pathSumber, ukuranAsli: ukuranAsli);
+      }
+      final ukuranHasil = await berkas.length();
+      if (ukuranHasil <= 0 || ukuranHasil >= ukuranAsli) {
+        await berkas.delete();
+        return (path: pathSumber, ukuranAsli: ukuranAsli);
+      }
+      return (path: berkas.path, ukuranAsli: ukuranAsli);
+    } catch (e) {
+      debugPrint('Kompresi foto gagal, memakai berkas asli: $e');
+      return (path: pathSumber, ukuranAsli: ukuranAsli);
     }
   }
 

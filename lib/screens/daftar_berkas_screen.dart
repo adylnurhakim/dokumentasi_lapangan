@@ -24,7 +24,7 @@ enum _UrutanBerkas {
 }
 
 class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
-  late Future<List<(File, int, DateTime)>> _berkasFuture;
+  late Future<List<(File, int, DateTime, int?)>> _berkasFuture;
   final TextEditingController _cariController = TextEditingController();
   String _kataKunci = '';
   _UrutanBerkas _urutan = _UrutanBerkas.tanggalTerbaru;
@@ -40,13 +40,17 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
     super.dispose();
   }
 
-  Future<List<(File, int, DateTime)>> _muatBerkas() async {
+  Future<List<(File, int, DateTime, int?)>> _muatBerkas() async {
     final provider = context.read<DokumentasiProvider>();
     final berkas = await provider.daftarBerkas();
-    final hasil = <(File, int, DateTime)>[];
+    final ukuranAsliPerPath = <String, int?>{
+      for (final foto in provider.daftarFoto)
+        if (foto.pathPermanen != null) foto.pathPermanen!: foto.ukuranAsli,
+    };
+    final hasil = <(File, int, DateTime, int?)>[];
     for (final b in berkas) {
       final stat = await b.stat();
-      hasil.add((b, stat.size, stat.modified));
+      hasil.add((b, stat.size, stat.modified, ukuranAsliPerPath[b.path]));
     }
     return hasil;
   }
@@ -67,7 +71,9 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
     setState(() => _kataKunci = '');
   }
 
-  List<(File, int, DateTime)> _saring(List<(File, int, DateTime)> daftar) {
+  List<(File, int, DateTime, int?)> _saring(
+    List<(File, int, DateTime, int?)> daftar,
+  ) {
     final kataKunci = _kataKunci.trim().toLowerCase();
     if (kataKunci.isEmpty) return daftar;
     return daftar
@@ -78,8 +84,10 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
         .toList();
   }
 
-  List<(File, int, DateTime)> _urutkan(List<(File, int, DateTime)> daftar) {
-    final salinan = List<(File, int, DateTime)>.of(daftar);
+  List<(File, int, DateTime, int?)> _urutkan(
+    List<(File, int, DateTime, int?)> daftar,
+  ) {
+    final salinan = List<(File, int, DateTime, int?)>.of(daftar);
     salinan.sort((a, b) {
       return switch (_urutan) {
         _UrutanBerkas.tanggalTerbaru => b.$3.compareTo(a.$3),
@@ -168,7 +176,7 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
             ),
           ),
           Expanded(
-            child: FutureBuilder<List<(File, int, DateTime)>>(
+            child: FutureBuilder<List<(File, int, DateTime, int?)>>(
               future: _berkasFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
@@ -200,7 +208,12 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
                 return ListView.builder(
                   itemCount: daftar.length,
                   itemBuilder: (context, indeks) {
-                    final (berkas, ukuran, diubah) = daftar[indeks];
+                    final (berkas, ukuran, diubah, ukuranAsli) = daftar[indeks];
+                    final perbandingan = ukuranAsli == null
+                        ? ''
+                        : '\nAsli ${formatUkuran(ukuranAsli)} → '
+                              '${formatUkuran(ukuran)} '
+                              '(hemat ${persenHemat(ukuranAsli, ukuran)}%)';
                     final gambar = _berkasGambar(berkas.path);
                     return ListTile(
                       leading: gambar
@@ -213,7 +226,8 @@ class _DaftarBerkasScreenState extends State<DaftarBerkasScreen> {
                           : const Icon(Icons.description, size: 40),
                       title: Text(namaBerkas(berkas.path)),
                       subtitle: Text(
-                        '${formatUkuran(ukuran)} • ${formatTanggal(diubah)}',
+                        '${formatUkuran(ukuran)} • ${formatTanggal(diubah)}'
+                        '$perbandingan',
                       ),
                       trailing: IconButton(
                         icon: const Icon(Icons.delete),
